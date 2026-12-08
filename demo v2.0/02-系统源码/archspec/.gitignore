@@ -1,0 +1,8 @@
+# 大模型密钥。示例文件 .env.example 才该进版本库
+.env
+
+# 运行时产物
+data/app.db
+__pycache__/
+*.pyc
+.pytest_cache/

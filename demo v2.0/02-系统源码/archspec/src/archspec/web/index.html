@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>建筑规范检索与合规辅助系统</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+
+<!-- ============ 顶栏 ============ -->
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">规</span>
+    <div>
+      <h1>查条文，核对出处</h1>
+      <p class="brand-sub">建筑规范检索与设计合规辅助系统</p>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-view="workbench">工作台</button>
+    <button class="tab" data-view="library">规范库</button>
+    <button class="tab" data-view="gaps">缺口</button>
+  </nav>
+  <div class="stats" id="topStats"></div>
+</header>
+
+<!-- ============ 工作台：三栏 ============ -->
+<main class="layout" id="view-workbench">
+
+  <!-- ---------- 左栏：项目上下文 ---------- -->
+  <aside class="pane pane-left">
+    <div class="pane-head">
+      <h2>当前项目</h2>
+      <button class="btn btn-ghost btn-sm" id="btnNewProject">＋ 新建</button>
+    </div>
+
+    <div class="field">
+      <label>选择项目</label>
+      <select id="projectSelect"><option value="">（未选择）</option></select>
+    </div>
+
+    <div id="projectCard" class="project-card hidden">
+      <dl class="kv" id="projectMeta"></dl>
+      <button class="btn btn-ghost btn-sm btn-block" id="btnEditProject" style="margin-top:8px">
+        编辑项目信息
+      </button>
+    </div>
+
+    <div class="pane-sub">
+      <h3>项目条件与核查清单</h3>
+    </div>
+    <p class="hint">条件常驻可见，判定时自动引用</p>
+    <div class="field">
+      <label>待核对的问题</label>
+      <textarea id="questionList" rows="3" placeholder="每行一个问题，例如：疏散楼梯的最小净宽是多少"></textarea>
+      <button class="btn btn-sm btn-block" id="btnAskList">逐条判定</button>
+    </div>
+
+    <div class="pane-sub">
+      <h3>核查清单 <span class="badge" id="itemCount">0</span></h3>
+      <div class="export-group">
+        <button class="btn btn-ghost btn-sm" id="btnExportDocx" title="导出 Word 报告，含项目信息与逐条出处">Word</button>
+        <button class="btn btn-ghost btn-sm" id="btnExportPdf" title="导出 PDF 报告">PDF</button>
+        <button class="btn btn-ghost btn-sm" id="btnExport" title="导出纯文本">文本</button>
+      </div>
+    </div>
+    <ul class="checklist" id="checklist">
+      <li class="empty-hint">尚无核查条目</li>
+    </ul>
+  </aside>
+
+  <!-- ---------- 中栏：检索 ---------- -->
+  <section class="pane pane-center">
+    <div class="pane-head">
+      <h2>查规范</h2>
+    </div>
+
+    <div class="search-box">
+      <input type="text" id="query" placeholder="问题、关键词或完整条款号，如 第 5.5.2 条">
+      <button class="btn btn-primary" id="btnSearch">查找条文</button>
+    </div>
+
+    <div class="kw-row">
+      <button class="btn btn-ghost btn-sm" id="btnKeywords">AI 提取关键词</button>
+      <span class="kw-hint" id="kwHint">口语化问法可先转成规范术语再检索</span>
+    </div>
+
+    <!-- 提取词由用户确认后才参与检索：可删可加，来源逐条标注 -->
+    <div class="kw-box hidden" id="kwBox">
+      <div class="kw-head">
+        <span class="kw-provider" id="kwProvider"></span>
+        <button class="btn btn-sm" id="btnKwApply">按这些词检索</button>
+        <button class="btn btn-ghost btn-sm" id="btnKwClear">清除</button>
+      </div>
+      <div class="kw-chips" id="kwChips"></div>
+      <input type="text" class="kw-add" id="kwAdd" placeholder="补充一个规范术语，回车加入">
+    </div>
+
+    <div class="options">
+      <label><input type="checkbox" id="optExact" checked> 条号精确匹配</label>
+      <label><input type="checkbox" id="optJudge" checked> 条件化判定</label>
+      <span class="scope" id="scopeInfo"></span>
+    </div>
+
+    <!-- 条件区：按问题所属条件域动态渲染 -->
+    <div class="conditions hidden" id="conditionsPanel">
+      <div class="conditions-head">
+        <h3 id="condTitle">判定条件</h3>
+        <span class="domain-tag" id="condDomain"></span>
+        <!-- 条件填完后可折叠，把纵向空间让给结果列表 -->
+        <button class="cond-toggle" id="btnCondToggle" title="折叠/展开条件区">收起</button>
+      </div>
+      <p class="hint" id="condHint"></p>
+      <div class="cond-grid" id="condGrid"></div>
+      <div class="cond-actions">
+        <button class="btn btn-sm" id="btnSavePreset">保存条件预设</button>
+        <div class="preset-list" id="presetList"></div>
+      </div>
+    </div>
+
+    <!-- 判定结论：三种状态 -->
+    <div class="verdict hidden" id="verdictBox">
+      <div class="verdict-head">
+        <span class="verdict-badge" id="verdictBadge"></span>
+        <span class="verdict-text" id="verdictText"></span>
+      </div>
+      <ul class="next-actions" id="nextActions"></ul>
+    </div>
+
+    <!-- 缺口时：该查哪本规范 -->
+    <div class="coverage hidden" id="coverageBox"></div>
+
+    <!-- 结果列表 -->
+    <div class="results" id="results">
+      <div class="empty-hint big">输入查询开始检索</div>
+    </div>
+  </section>
+
+  <!-- ---------- 右栏：条文与原页 ---------- -->
+  <aside class="pane pane-right" id="paneRight">
+    <div class="pane-head">
+      <h2>已核验正文条文</h2>
+      <div class="pane-head-actions">
+        <!-- 长条文（如地方文件第20条整页）在窄栏里读起来很累，可放大到居中浮层 -->
+        <button class="btn btn-ghost btn-sm" id="btnExpand" disabled title="放大阅读（Esc 关闭）">放大</button>
+        <button class="btn btn-ghost btn-sm" id="btnAddItem" disabled>加入清单</button>
+      </div>
+    </div>
+
+    <!-- 单条 / 对照切换：核对时常要同时看两三本规范对同一事项的规定 -->
+    <div class="view-tabs">
+      <button class="view-tab active" id="tabSingle">单条</button>
+      <button class="view-tab" id="tabCompare">条文对照 <span class="badge" id="cmpCount">0</span></button>
+      <button class="btn btn-ghost btn-sm cmp-clear hidden" id="btnCmpClear">清空</button>
+    </div>
+
+    <div class="ref-trail hidden" id="refTrail"></div>
+    <div class="clause-detail" id="clauseDetail">
+      <div class="empty-hint">从左侧结果选择条文</div>
+    </div>
+    <div class="clause-compare hidden" id="clauseCompare"></div>
+  </aside>
+</main>
+
+<!-- 条文放大阅读浮层：长条文在窄栏里滚动体验差，可居中放大查看 -->
+<div class="reader-overlay hidden" id="readerOverlay">
+  <div class="reader-panel">
+    <div class="reader-head">
+      <span class="reader-title">条文全文</span>
+      <button class="reader-close" id="btnReaderClose" title="关闭（Esc）">✕</button>
+    </div>
+    <div class="reader-body" id="readerBody"></div>
+  </div>
+</div>
+
+<!-- 原页核对浮层：把「第几页」变成看得见的原件 -->
+<div class="pageview-overlay hidden" id="pageviewOverlay">
+  <div class="pageview-panel">
+    <div class="pageview-head">
+      <div class="pageview-title">
+        <span id="pvStandard">—</span>
+        <span class="pageview-sep">·</span>
+        <span id="pvClause">—</span>
+        <span class="pageview-sep">·</span>
+        <span id="pvPage">第 — 页</span>
+      </div>
+      <div class="pageview-nav">
+        <button class="btn btn-ghost btn-sm" id="pvPrev" title="上一页">‹</button>
+        <button class="btn btn-ghost btn-sm" id="pvNext" title="下一页">›</button>
+        <button class="btn btn-ghost btn-sm" id="pvOpen" title="在新窗口打开原图">新窗口</button>
+        <button class="reader-close" id="pvClose" title="关闭（Esc）">✕</button>
+      </div>
+    </div>
+    <p class="pageview-hint">黄底处即为该条文在原件中的位置 —— 可与上方条文正文逐字比对。</p>
+    <div class="pageview-body" id="pvBody">
+      <div class="empty-hint">加载中…</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 规范库 ============ -->
+<main class="layout-single hidden" id="view-library">
+  <section class="pane">
+    <div class="pane-head">
+      <h2>已登记的规范</h2>
+      <button class="btn btn-primary btn-sm" id="btnImport">上传 PDF 解析入库</button>
+    </div>
+    <p class="hint">题目录与正文分离：只登记题录时状态为「仅题录」，检索不会命中；导入 PDF 解析后变为「可检索」。</p>
+    <table class="table">
+      <thead><tr><th>编号</th><th>名称</th><th>层级</th><th>正文状态</th><th>条文数</th><th>页数</th><th></th></tr></thead>
+      <tbody id="stdTable"></tbody>
+    </table>
+    <input type="file" id="pdfFile" accept=".pdf" class="hidden">
+  </section>
+</main>
+
+<!-- ============ 缺口 ============ -->
+<main class="layout-single hidden" id="view-gaps">
+  <section class="pane">
+    <div class="pane-head">
+      <h2>检索缺口</h2>
+      <button class="btn btn-ghost btn-sm" id="btnRefreshGaps">刷新</button>
+    </div>
+    <p class="hint">检索不到条文时自动落库。缺口不是终点 —— 它是「该补哪本规范正文」的待办清单。</p>
+    <ul class="gaplist" id="gapList"></ul>
+  </section>
+</main>
+
+<!-- ============ 新建项目弹窗 ============ -->
+<div class="modal hidden" id="modal">
+  <div class="modal-box">
+    <h3 id="projectModalTitle">新建设计项目</h3>
+    <div class="field"><label>项目名称 *</label><input type="text" id="npName" placeholder="如：某办公楼方案设计"></div>
+    <div class="field"><label>项目编号</label><input type="text" id="npCode"></div>
+    <div class="field"><label>所在城市</label><input type="text" id="npCity" placeholder="如：贵阳"></div>
+    <div class="field"><label>建筑类型</label>
+      <select id="npType">
+        <option value="">请选择</option>
+        <option>办公建筑</option><option>居住建筑</option><option>商业建筑</option><option>教育建筑</option>
+      </select>
+    </div>
+    <div class="field"><label>设计阶段</label>
+      <select id="npStage">
+        <option value="">请选择</option>
+        <option>方案设计</option><option>初步设计</option><option>施工图设计</option><option>其他</option>
+      </select>
+    </div>
+    <div class="row">
+      <div class="field"><label>建筑高度(m)</label><input type="number" id="npHeight" step="0.1"></div>
+      <div class="field"><label>地上层数</label><input type="number" id="npFloors"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label>耐火等级</label>
+        <select id="npFire">
+          <option value="">请选择</option>
+          <option>一级</option><option>二级</option><option>三级</option><option>四级</option>
+        </select>
+      </div>
+      <div class="field"><label>自动灭火系统</label>
+        <select id="npSprinkler">
+          <option value="">请选择</option>
+          <option>设有</option><option>未设</option>
+        </select>
+      </div>
+    </div>
+    <p class="hint" style="margin-top:-2px">这两项会自动带入判定条件，无需在检索时重填。</p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="btnCancelProject">取消</button>
+      <button class="btn btn-primary" id="btnSaveProject">保存</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

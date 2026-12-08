@@ -1,0 +1,43 @@
+# 大体积迁移包（仓库本身就是要迁移的内容，不需要再套一层 zip）
+研一上软工课设-完整迁移包.zip
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+.pytest_cache/
+pytest-cache-files-*/
+*.egg-info/
+.venv/
+venv/
+env/
+
+# 数据库备份与测试临时库
+*.db.bak*
+*/data/*.db.bak*
+*.db.demo-bak
+*.db.polluted-*
+test_upload*.db
+
+# 向量缓存（可重建）
+**/vector-cache/
+**/vector-cache-test/
+
+# 编辑器与系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# DSH 自身目录
+.dsh-ops/
+
+# 调试残留
+_bugcheck/
+_*.py
+_tmp/
+_tmp_parts/
+pt2/
+pt3/
+ptroot/
+ptwork/
+probe_a/
