@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import uuid
 from dataclasses import dataclass
@@ -17,6 +18,7 @@ from pathlib import Path
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
+from archspec.clauses.table_quality import annotate_tables
 from archspec.qa.coverage import Coverage, describe, suggest_standards
 from archspec.qa.relevance import sort_by_relevance
 from archspec.qa.sufficiency import (
@@ -90,6 +92,28 @@ def _code_stem(code: str) -> str:
     s = re.sub(r"\s+", "", code.strip().upper())
     s = re.sub(r"[-—]\d{2,4}$", "", s)
     return s
+
+def _load_tables(raw) -> list[dict]:
+    """把 table_data 统一成 list[dict]。
+
+    table_data 有两种来源，形态不同：
+      · 直接查 ClauseRow       -> JSON 字符串
+      · 经 load_clauses 转换   -> 已经是 list[dict]
+
+    早期版本只处理字符串，于是走检索路径时（拿到的是 list）
+    json.loads 失败、返回空列表，表格在界面上永远看不到。
+    表格是增强信息，解析失败也只返回空列表，不该让整条条文取不出来。
+    """
+    if not raw:
+        return []
+    if isinstance(raw, list):
+        return raw
+    try:
+        data = json.loads(raw)
+    except (ValueError, TypeError):
+        return []
+    return data if isinstance(data, list) else []
+
 
 class AppService:
     """面向接口的服务门面。
@@ -295,10 +319,21 @@ class AppService:
                 "title": row.title,
                 "text": row.text,
                 "annex": row.annex,
+                "tables": annotate_tables(_load_tables(row.table_data)),
                 "page": row.page,
                 "standard_id": row.standard_id,
                 "standard_code": label.get("code", ""),
                 "standard_name": label.get("name", ""),
+                # 下面 5 个字段原先只出现在 search / ask 的返回里，
+                # 导致「从检索结果点引用跳转」后，「强条」红标与
+                # 「需查附表」标签全部消失 —— 用户会以为跳到了普通条文。
+                "is_mandatory": bool(getattr(row, "is_mandatory", False)),
+                "needs_table": bool(getattr(row, "needs_table", False)),
+                "annex_refs": getattr(row, "annex_refs", "") or "",
+                "level": label.get("level", "国家"),
+                "references": self.resolve_references(
+                    row.clause_no, row.standard_id, row.text
+                ),
             }
 
     def suggest_standards_for(self, question: str, limit: int = 3) -> dict:
@@ -480,6 +515,7 @@ class AppService:
                 "title": clause.title,
                 "text": clause.text,
                 "annex": clause.annex,
+                "tables": annotate_tables(_load_tables(clause.table_data)),
                 "page": clause.page,
                 "standard_id": clause.document_id,
                 "standard_code": label.get("code", ""),
@@ -585,6 +621,7 @@ class AppService:
                 "title": clause.title,
                 "text": clause.text,
                 "annex": clause.annex,
+                "tables": annotate_tables(_load_tables(clause.table_data)),
                 "page": clause.page,
                 "standard_id": clause.document_id,
                 "standard_code": label.get("code", ""),

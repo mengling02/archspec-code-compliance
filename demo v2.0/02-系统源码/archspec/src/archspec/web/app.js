@@ -957,6 +957,7 @@ function openReader(hit) {
     ${mandatoryTag(hit)} ${tableTag(hit)}</div>
     ${hit.title ? `<div class="detail-title" style="margin:10px 0">${esc(hit.title)}</div>` : ''}
     <div class="detail-text">${renderTextWithRefs(hit.text, hit.references)}</div>
+    ${renderTables(hit)}
     ${renderRefSummary(hit.references)}
     ${annex.length ? `
       <div class="detail-annex" style="margin-top:18px">
@@ -973,6 +974,66 @@ function openReader(hit) {
 
 function closeReader() {
   $('readerOverlay').classList.add('hidden');
+}
+
+/**
+ * 渲染条文附带的表格。
+ *
+ * 为什么要判断乱码
+ * ----------------
+ * 这批规范 PDF 是 OCR 转制版，表格识别质量差异极大：
+ *   第 6.8.10 条「楼梯踏步最小宽度和最大高度」—— 干净可读
+ *   第 3.2.1 条「设计使用年限分类」—— 表头全是 "设ìt侦川"I:ôl lj.!"
+ *
+ * 把乱码当表格渲染，用户会以为系统识别失误；比不渲染更糟。
+ * 所以乱码表降级为「需人工查表 + 页码」，与系统一贯的
+ * 「读不到就说读不到」保持一致。
+ */
+function renderTables(hit) {
+  const tables = hit && Array.isArray(hit.tables) ? hit.tables : [];
+  if (!tables.length) return '';
+
+  const parts = tables.map((t, idx) => {
+    const title = t.title ? esc(String(t.title).trim()) : `表 ${idx + 1}`;
+    const ref = t.ref ? ` · 表 ${esc(t.ref)}` : '';
+    const page = t.page ? ` · 第 ${t.page} 页` : '';
+
+    // 乱码或格子太少：不渲染，改为提示人工查表
+    if (t.garbled || t.usable === false) {
+      // 说明具体原因，而不是笼统说「质量不足」——
+      // 用户看到「数字识别错误」才知道该怎么核对。
+      const why = t.bad_reason
+        ? esc(t.bad_reason)
+        : '表格由扫描件识别，内容可能不准确';
+      return `<div class="tbl-fallback">
+        <div class="tbl-fallback-head">${title}${ref}${page}</div>
+        <div class="tbl-fallback-body">
+          该表格存在 OCR 识别问题（${why}），
+          直接展示可能误导。请对照原规范第 ${t.page || '?'} 页核对。
+        </div>
+      </div>`;
+    }
+
+    const header = (t.header || []).filter((c) => String(c).trim());
+    const rows = t.rows || [];
+    const cols = Math.max(header.length, ...rows.map((r) => r.length), 1);
+
+    let thead = '';
+    if (header.length) {
+      thead = `<thead><tr>${Array.from({ length: cols }, (_, i) =>
+        `<th>${esc(String(header[i] == null ? '' : header[i]))}</th>`).join('')}</tr></thead>`;
+    }
+    const tbody = rows.map((r) =>
+      `<tr>${Array.from({ length: cols }, (_, i) =>
+        `<td>${esc(String(r[i] == null ? '' : r[i]))}</td>`).join('')}</tr>`).join('');
+
+    return `<div class="tbl-block">
+      <div class="tbl-title">${title}${ref}${page}</div>
+      <div class="tbl-wrap"><table class="clause-table">${thead}<tbody>${tbody}</tbody></table></div>
+    </div>`;
+  });
+
+  return `<div class="detail-tables">${parts.join('')}</div>`;
 }
 
 function renderDetail(hit) {
@@ -994,6 +1055,7 @@ function renderDetail(hit) {
     ${tableTag(hit)}
     ${hit.title ? `<div class="detail-title">${esc(hit.title)}</div>` : ''}
     <div class="detail-text">${renderTextWithRefs(hit.text, refs)}</div>
+    ${renderTables(hit)}
     ${renderRefSummary(refs)}
     ${annex.length ? `
       <div class="detail-annex">
