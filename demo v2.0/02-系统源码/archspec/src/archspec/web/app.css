@@ -779,14 +779,14 @@ select.flash, input.flash {
   font-weight: 600;
 }
 
+/* 基础样式不折叠 —— 折叠由 .clamp3 单独控制。
+早期版本在这里就写了 -webkit-line-clamp:3，
+导致点「展开全文」去掉 clamp3 类后，样式仍然被 clamp 住，
+按钮文字变成了「收起」但正文没有变化。 */
 .result-text {
   font-size: 12.5px;
   color: var(--ink-2);
   line-height: 1.65;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .result-explain {
@@ -1374,3 +1374,86 @@ select.flash, input.flash {
 .rank-explain .rk { color: #8a6d1f; font-weight: 600; }
 .rank-explain .rk-sep { opacity: .4; }
 
+/* ---------------- 条文附表 ---------------- */
+
+.detail-tables {
+  margin: 12px 0 14px;
+}
+
+.tbl-block {
+  margin-bottom: 12px;
+}
+
+.tbl-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-2);
+  margin-bottom: 6px;
+}
+
+/* 表格可能很宽，横向滚动而不是撑破栏宽 */
+.tbl-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.clause-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 11.5px;
+  background: var(--white);
+}
+
+.clause-table th,
+.clause-table td {
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  padding: 6px 9px;
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.6;
+}
+
+.clause-table th {
+  background: var(--bg);
+  font-weight: 700;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.clause-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.clause-table th:last-child,
+.clause-table td:last-child {
+  border-right: 0;
+}
+
+.clause-table tbody tr:nth-child(even) td {
+  background: #fbfcfd;
+}
+
+/* 乱码表格：不渲染内容，改为提示人工查表 —— 与系统
+   「读不到就说读不到」的原则一致，避免把 OCR 噪声当结果 */
+.tbl-fallback {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--warn);
+  border-radius: 6px;
+  padding: 9px 12px;
+  background: var(--warn-soft);
+}
+
+.tbl-fallback-head {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--warn);
+  margin-bottom: 4px;
+}
+
+.tbl-fallback-body {
+  font-size: 11.5px;
+  color: var(--ink-2);
+  line-height: 1.7;
+}
